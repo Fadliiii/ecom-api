@@ -154,5 +154,5 @@ public class AuthController {
         return ResponseEntity.ok().
                 header(HttpHeaders.SET_COOKIE, cookie.toString())
                 .body(new MessageResponse("Successfully logged out !"));
-    }
+    }   
 }

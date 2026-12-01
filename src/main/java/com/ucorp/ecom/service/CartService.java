@@ -1,6 +1,7 @@
 package com.ucorp.ecom.service;
 
 import com.ucorp.ecom.payload.CartDTO;
+import com.ucorp.ecom.payload.CartItemDTO;
 import jakarta.transaction.Transactional;
 
 import java.util.List;
@@ -18,4 +19,6 @@ public interface CartService {
     String deleteProductFromCart(Long cartId, Long productId);
 
     void updateProductInCarts(Long cartId, Long productId);
+
+    String createOrUpdateWithItems(List<CartItemDTO> cartItemDTOS);
 }

@@ -3,6 +3,7 @@ package com.ucorp.ecom.controller;
 import com.ucorp.ecom.exceptions.ResourceNotFoundException;
 import com.ucorp.ecom.model.Cart;
 import com.ucorp.ecom.payload.CartDTO;
+import com.ucorp.ecom.payload.CartItemDTO;
 import com.ucorp.ecom.repository.CartRepository;
 import com.ucorp.ecom.service.CartService;
 import com.ucorp.ecom.util.AuthUtil;
@@ -23,6 +24,14 @@ public class CartController {
     private AuthUtil authUtil;
     @Autowired
     private CartRepository cartRepository;
+
+
+
+    @PostMapping("/cart/create")
+    public ResponseEntity<String> createUpdateCart(@RequestBody List<CartItemDTO> cartItemDTOS) {
+        String response = cartService.createOrUpdateWithItems(cartItemDTOS);
+        return new ResponseEntity<>(response, HttpStatus.CREATED);
+    }
 
     @PostMapping("/carts/products/{productId}/quantity/{quantity}")
     public ResponseEntity<CartDTO> addProductToCart(@PathVariable Long productId,

@@ -17,4 +17,5 @@ public interface CartRepository extends JpaRepository<Cart, Long> {
 
     @Query("SELECT c FROM Cart c JOIN FETCH c.cartItem ci JOIN FETCH ci.product p where  p.productId =?1")
     List<Cart> findCartByProductId(Long productId);
+
 }

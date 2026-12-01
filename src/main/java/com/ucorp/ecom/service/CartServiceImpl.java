@@ -6,10 +6,12 @@ import com.ucorp.ecom.model.Cart;
 import com.ucorp.ecom.model.CartItem;
 import com.ucorp.ecom.model.Product;
 import com.ucorp.ecom.payload.CartDTO;
+import com.ucorp.ecom.payload.CartItemDTO;
 import com.ucorp.ecom.payload.ProductDTO;
 import com.ucorp.ecom.repository.CartItemRepository;
 import com.ucorp.ecom.repository.CartRepository;
 import com.ucorp.ecom.repository.ProductRepository;
+import com.ucorp.ecom.repository.UserRepository;
 import com.ucorp.ecom.util.AuthUtil;
 import jakarta.transaction.Transactional;
 import org.modelmapper.ModelMapper;
@@ -37,6 +39,8 @@ public class CartServiceImpl implements CartService{
 
     @Autowired
     private AuthUtil authUtil;
+    @Autowired
+    private UserRepository userRepository;
 
     @Override
     public CartDTO addProductToCart(Long productId, Integer quantity) {
@@ -210,15 +214,27 @@ public class CartServiceImpl implements CartService{
       Cart cart  = cartRepository.findById(cartId).orElseThrow(
               () -> new ResourceNotFoundException("Cart","cartId",cartId)
       );
-      CartItem cartItem = cartItemRepository.findCartItemByProductIdAndCartId(cartId,productId);
-
+      CartItem cartItem = cartItemRepository.findCartItemByProductIdAndCartId(productId,cartId);
+        cart.getCartItem().remove(cartItem);
       if (cartItem == null) {
           throw new ResourceNotFoundException("Product","product",productId);
       }
 
       cart.setTotalPrice(cart.getTotalPrice() -
               cartItem.getProductPrice() * cartItem.getQuantity());
-      cartItemRepository.deleteCartItemByProductIdAndCartId(cartId,productId);
+      cartItemRepository.deleteCartItemByProductIdAndCartId(productId,cartId);
+        // 5. Rekalkulasi Total Price (Cegah bug total price tersisa/menggantung)
+        if (cart.getCartItem().isEmpty()) {
+            cart.setTotalPrice(0.0);
+        } else {
+            double newTotalPrice = cart.getCartItem().stream()
+                    .mapToDouble(item -> item.getProductPrice() * item.getQuantity())
+                    .sum();
+            cart.setTotalPrice(newTotalPrice);
+        }
+
+        cartRepository.save(cart);
+
       return "Product "+ cartItem.getProduct().getProductName()+" has been remove from the cart";
     }
 
@@ -247,6 +263,52 @@ public class CartServiceImpl implements CartService{
                 (cartItem.getProductPrice() * cartItem.getQuantity()));
        cartItem = cartItemRepository.save(cartItem);
        cartRepository.save(cart);
+    }
+
+    @Transactional
+    @Override
+    public String createOrUpdateWithItems(List<CartItemDTO> cartItemDTOS) {
+        String emailId = authUtil.loogedInEmail();
+
+        //check if an existing cart is avalaible or create new one
+        Cart existingCart = cartRepository.findCartByEmail(emailId);
+        if (existingCart == null) {
+            existingCart = new Cart();
+            existingCart.setTotalPrice(0.00);
+            existingCart.setUser(authUtil.loogedInUser());
+            existingCart = cartRepository.save(existingCart);
+
+        }else {
+            //clear all current items in the existing cart
+            cartItemRepository.deleteAllByCartId(existingCart.getCartId());
+        }
+
+        Double totalPrice = 0.0;
+        //process each item in the request to add to the cart
+        for (CartItemDTO cartItemDTO: cartItemDTOS){
+            Long productId = cartItemDTO.getProductId();
+            Integer quantity = cartItemDTO.getQuantity();
+
+            //find product by ID
+            Product product = productRepository.findById(productId)
+                    .orElseThrow(()-> new ResourceNotFoundException("Product","productId",productId));
+            // DIRECTLY UPDATED product stok and total price
+            product.setQuantity(product.getQuantity()-quantity);
+            totalPrice += product.getSpecialPrice()*quantity;
+            //Create and save cart item
+            CartItem cartItem = new CartItem();
+            cartItem.setProduct(product);
+            cartItem.setCart(existingCart);
+            cartItem.setQuantity(quantity);
+            cartItem.setProductPrice(product.getSpecialPrice());
+            cartItem.setDiscount(product.getDiscount());
+            cartItemRepository.save(cartItem);
+        }
+
+        //Update the carts total price and save
+        existingCart.setTotalPrice(totalPrice);
+        cartRepository.save(existingCart);
+        return "Cart create/update with new items successfully";
     }
 
     private Cart createCart() {
