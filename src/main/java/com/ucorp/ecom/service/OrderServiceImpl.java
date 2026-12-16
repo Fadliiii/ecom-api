@@ -78,10 +78,15 @@ public class OrderServiceImpl implements OrderService {
         orderItems = orderItemRepository.saveAll(orderItems);
 
         //Update product stock
-            cart.getCartItem().forEach(item ->{
-                int quantity = item.getQuantity();
+           new ArrayList<>(cart.getCartItem()).forEach(item ->{
+                int orderedQuantity = item.getQuantity();
                 Product product = item.getProduct();
-                product.setQuantity(product.getQuantity() - quantity);
+
+                //check quantity no -
+               if(product.getQuantity() < orderedQuantity) {
+                   throw new APIException("stock product" + product.getProductName()+" not enough. stock product = " + product.getQuantity()) ;
+               }
+                product.setQuantity(product.getQuantity() - orderedQuantity);
                 productRepository.save(product);
 
                 //Clear the cart
